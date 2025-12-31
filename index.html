@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chronos Calendar Pro</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --text-primary: #1a1a1a;
+            --text-secondary: #8e8e93;
+            --accent-color: #007AFF; /* iOS Blue style for actions */
+            --border-color: #e5e5ea;
+            --highlight-bg: #f2f2f7;
+            --danger-color: #ff3b30;
+            --success-color: #34c759;
+            --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Calendar Section (Top) --- */
+        .calendar-section {
+            flex-shrink: 0;
+            background: var(--bg-color);
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            z-index: 10;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+        }
+
+        header {
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .month-year {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .nav-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            padding: 5px 10px;
+            cursor: pointer;
+            color: var(--text-primary);
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            text-align: center;
+            margin-bottom: 5px;
+        }
+
+        .weekday {
+            font-size: 11px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            row-gap: 2px;
+            padding: 0 10px;
+        }
+
+        .day {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border-radius: 50%;
+            font-size: 15px;
+            position: relative;
+            margin: 2px;
+            transition: all 0.2s;
+        }
+
+        .day.other-month {
+            color: #d1d1d6;
+        }
+
+        .day.selected {
+            background-color: var(--text-primary);
+            color: var(--bg-color);
+        }
+        
+        .day.today {
+            color: var(--accent-color);
+            font-weight: 700;
+        }
+        
+        .day.selected.today {
+            color: var(--bg-color); /* Keep white text if selected */
+        }
+
+        .day-holiday {
+            font-size: 8px;
+            margin-top: -2px;
+            transform: scale(0.9);
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            max-width: 100%;
+        }
+        
+        .day.selected .day-holiday {
+            color: rgba(255,255,255,0.8);
+        }
+
+        .dots {
+            display: flex;
+            gap: 2px;
+            position: absolute;
+            bottom: 4px;
+        }
+
+        .dot {
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+        }
+        
+        .dot.event { background-color: var(--accent-color); }
+        .dot.todo { background-color: var(--success-color); }
+        .dot.journal { background-color: #ff9500; }
+
+        .day.selected .dot { background-color: var(--bg-color); }
+
+        /* --- Details Section (Bottom) --- */
+        .details-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--highlight-bg);
+            overflow: hidden;
+        }
+
+        .date-header {
+            padding: 16px 20px;
+            background: var(--bg-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .selected-date-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .sync-btn {
+            font-size: 12px;
+            color: var(--accent-color);
+            background: none;
+            border: 1px solid var(--accent-color);
+            padding: 4px 10px;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background: var(--bg-color);
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .tab {
+            padding: 12px 0;
+            margin-right: 24px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .tab.active {
+            color: var(--text-primary);
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--text-primary);
+        }
+
+        /* List Area */
+        .list-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-top: 40px;
+            font-size: 14px;
+        }
+
+        /* Items */
+        .item {
+            background: var(--bg-color);
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .item-time {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            width: 45px;
+            flex-shrink: 0;
+        }
+
+        .item-content {
+            flex: 1;
+            font-size: 15px;
+            margin: 0 10px;
+        }
+
+        .item-check {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border-color);
+            border-radius: 50%;
+            margin-right: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .item-check.checked {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+        }
+
+        .item-check.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 12px;
+        }
+
+        .item.completed .item-content {
+            text-decoration: line-through;
+            color: var(--text-secondary);
+        }
+
+        .delete-btn {
+            color: var(--text-secondary);
+            background: none;
+            border: none;
+            font-size: 18px;
+            padding: 0 5px;
+            cursor: pointer;
+        }
+
+        /* Journal */
+        .journal-area {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: transparent;
+            resize: none;
+            font-family: inherit;
+            font-size: 16px;
+            line-height: 1.6;
+            outline: none;
+        }
+
+        /* Input Bar */
+        .input-bar {
+            background: var(--bg-color);
+            padding: 12px 20px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-bar input[type="text"] {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            background: var(--highlight-bg);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .input-bar input[type="time"] {
+            padding: 8px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--highlight-bg);
+            font-family: inherit;
+            outline: none;
+        }
+
+        .add-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--text-primary);
+            color: white;
+            border: none;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        /* Hidden elements */
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Top: Calendar -->
+    <div class="calendar-section">
+        <header>
+            <button class="nav-btn" id="prevMonth"><</button>
+            <div class="month-year" id="monthDisplay"></div>
+            <button class="nav-btn" id="nextMonth">></button>
+        </header>
+
+        <div class="weekdays">
+            <div class="weekday">日</div>
+            <div class="weekday">一</div>
+            <div class="weekday">二</div>
+            <div class="weekday">三</div>
+            <div class="weekday">四</div>
+            <div class="weekday">五</div>
+            <div class="weekday">六</div>
+        </div>
+        <div class="days" id="calendarDays"></div>
+    </div>
+
+    <!-- Bottom: Details -->
+    <div class="details-section">
+        <div class="date-header">
+            <div class="selected-date-title" id="selectedDateTitle"></div>
+            <button class="sync-btn" id="syncBtn">导出到手机</button>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" data-type="schedule">日程</div>
+            <div class="tab" data-type="todo">待办</div>
+            <div class="tab" data-type="journal">日记</div>
+        </div>
+
+        <div class="list-container" id="listContainer">
+            <!-- Dynamic Content -->
+        </div>
+
+        <!-- Input Area (Hidden for Journal) -->
+        <div class="input-bar" id="inputBar">
+            <input type="time" id="timeInput" value="09:00">
+            <input type="text" id="textInput" placeholder="添加日程...">
+            <button class="add-btn" id="addItemBtn">+</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Data & State ---
+        let nav = 0; // Month offset
+        let selectedDate = new Date(); // Currently selected date object
+        let currentTab = 'schedule'; // 'schedule', 'todo', 'journal'
+        
+        // Data Storage Structure
+        // events: { "YYYY-MM-DD": [ { id, time, title } ] }
+        // todos: { "YYYY-MM-DD": [ { id, title, completed } ] }
+        // journal: { "YYYY-MM-DD": "text content" }
+        let data = {
+            events: JSON.parse(localStorage.getItem('events') || '{}'),
+            todos: JSON.parse(localStorage.getItem('todos') || '{}'),
+            journal: JSON.parse(localStorage.getItem('journal') || '{}')
+        };
+
+        // --- Holidays (Simple Fixed Data for Demo) ---
+        const holidays = {
+            '01-01': '元旦',
+            '02-14': '情人节',
+            '03-08': '妇女节',
+            '04-01': '愚人节',
+            '05-01': '劳动节',
+            '06-01': '儿童节',
+            '10-01': '国庆节',
+            '12-25': '圣诞节'
+        };
+        // Lunar holidays would require a complex library, here we simulate a few common ones for demonstration if they match solar date roughly or just placeholders.
+        // In a real app, we'd use a lunar calendar library.
+
+        // --- DOM Elements ---
+        const calendarDays = document.getElementById('calendarDays');
+        const monthDisplay = document.getElementById('monthDisplay');
+        const selectedDateTitle = document.getElementById('selectedDateTitle');
+        const listContainer = document.getElementById('listContainer');
+        const inputBar = document.getElementById('inputBar');
+        const timeInput = document.getElementById('timeInput');
+        const textInput = document.getElementById('textInput');
+        const addItemBtn = document.getElementById('addItemBtn');
+
+        // --- Initialization ---
+        function init() {
+            renderCalendar();
+            updateSelectedDateView();
+            setupEventListeners();
+        }
+
+        // --- Calendar Logic ---
+        function renderCalendar() {
+            const dt = new Date();
+            dt.setDate(1); // Fix: Always start from 1st to avoid month skipping bug
+            dt.setMonth(new Date().getMonth() + nav);
+
+            const month = dt.getMonth();
+            const year = dt.getFullYear();
+
+            const firstDayOfMonth = new Date(year, month, 1);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            
+            const dateString = firstDayOfMonth.toLocaleDateString('zh-CN', {
+                year: 'numeric',
+                month: 'long',
+            });
+            
+            monthDisplay.innerText = dateString;
+
+            calendarDays.innerHTML = '';
+
+            const paddingDays = firstDayOfMonth.getDay();
+
+            // Padding
+            for(let i = 0; i < paddingDays; i++) {
+                const daySquare = document.createElement('div');
+                daySquare.classList.add('day', 'other-month');
+                calendarDays.appendChild(daySquare);
+            }
+
+            // Days
+            for(let i = 1; i <= daysInMonth; i++) {
+                const daySquare = document.createElement('div');
+                daySquare.classList.add('day');
+                
+                const dateStr = formatDateKey(new Date(year, month, i));
+                const isToday = i === new Date().getDate() && nav === 0;
+                const isSelected = dateStr === formatDateKey(selectedDate);
+
+                if (isToday) daySquare.classList.add('today');
+                if (isSelected) daySquare.classList.add('selected');
+
+                // Holiday Check
+                const mmdd = `${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                let holidayText = holidays[mmdd] || '';
+                
+                // Content
+                daySquare.innerHTML = `
+                    <span>${i}</span>
+                    ${holidayText ? `<span class="day-holiday">${holidayText}</span>` : ''}
+                    <div class="dots">
+                        ${(data.events[dateStr] && data.events[dateStr].length) ? '<div class="dot event"></div>' : ''}
+                        ${(data.todos[dateStr] && data.todos[dateStr].length) ? '<div class="dot todo"></div>' : ''}
+                        ${(data.journal[dateStr]) ? '<div class="dot journal"></div>' : ''}
+                    </div>
+                `;
+
+                daySquare.addEventListener('click', () => {
+                    selectedDate = new Date(year, month, i);
+                    renderCalendar(); // Re-render to update selection style
+                    updateSelectedDateView();
+                });
+
+                calendarDays.appendChild(daySquare);
+            }
+        }
+
+        // --- View Logic ---
+        function updateSelectedDateView() {
+            // Update Header
+            const options = { month: 'long', day: 'numeric', weekday: 'long' };
+            selectedDateTitle.innerText = selectedDate.toLocaleDateString('zh-CN', options);
+
+            renderList();
+        }
+
+        function renderList() {
+            listContainer.innerHTML = '';
+            const dateKey = formatDateKey(selectedDate);
+
+            // Update Input Bar based on tab
+            if (currentTab === 'journal') {
+                inputBar.classList.add('hidden');
+            } else {
+                inputBar.classList.remove('hidden');
+                timeInput.classList.toggle('hidden', currentTab === 'todo');
+                textInput.placeholder = currentTab === 'schedule' ? '添加日程...' : '添加待办事项...';
+            }
+
+            // Render Content
+            if (currentTab === 'schedule') {
+                const items = data.events[dateKey] || [];
+                if (items.length === 0) {
+                    listContainer.innerHTML = '<div class="empty-state">暂无日程</div>';
+                } else {
+                    items.sort((a, b) => a.time.localeCompare(b.time));
+                    items.forEach((item, index) => {
+                        const el = document.createElement('div');
+                        el.className = 'item';
+                        el.innerHTML = `
+                            <div class="item-time">${item.time}</div>
+                            <div class="item-content">${item.title}</div>
+                            <button class="delete-btn" onclick="deleteItem('events', '${dateKey}', ${index})">&times;</button>
+                        `;
+                        listContainer.appendChild(el);
+                    });
+                }
+            } else if (currentTab === 'todo') {
+                const items = data.todos[dateKey] || [];
+                if (items.length === 0) {
+                    listContainer.innerHTML = '<div class="empty-state">暂无待办事项</div>';
+                } else {
+                    items.forEach((item, index) => {
+                        const el = document.createElement('div');
+                        el.className = `item ${item.completed ? 'completed' : ''}`;
+                        el.innerHTML = `
+                            <div class="item-check ${item.completed ? 'checked' : ''}" onclick="toggleTodo('${dateKey}', ${index})"></div>
+                            <div class="item-content">${item.title}</div>
+                            <button class="delete-btn" onclick="deleteItem('todos', '${dateKey}', ${index})">&times;</button>
+                        `;
+                        listContainer.appendChild(el);
+                    });
+                }
+            } else if (currentTab === 'journal') {
+                const content = data.journal[dateKey] || '';
+                const textarea = document.createElement('textarea');
+                textarea.className = 'journal-area';
+                textarea.placeholder = '在此记录今天的故事...';
+                textarea.value = content;
+                textarea.addEventListener('input', (e) => {
+                    saveJournal(dateKey, e.target.value);
+                });
+                listContainer.appendChild(textarea);
+            }
+        }
+
+        // --- Actions ---
+        function addItem() {
+            const text = textInput.value.trim();
+            if (!text) return;
+
+            const dateKey = formatDateKey(selectedDate);
+
+            if (currentTab === 'schedule') {
+                if (!data.events[dateKey]) data.events[dateKey] = [];
+                data.events[dateKey].push({
+                    title: text,
+                    time: timeInput.value
+                });
+                saveData('events');
+            } else if (currentTab === 'todo') {
+                if (!data.todos[dateKey]) data.todos[dateKey] = [];
+                data.todos[dateKey].push({
+                    title: text,
+                    completed: false
+                });
+                saveData('todos');
+            }
+
+            textInput.value = '';
+            renderList();
+            renderCalendar(); // Update dots
+        }
+
+        window.deleteItem = function(type, dateKey, index) {
+            data[type][dateKey].splice(index, 1);
+            if (data[type][dateKey].length === 0) delete data[type][dateKey];
+            saveData(type);
+            renderList();
+            renderCalendar();
+        };
+
+        window.toggleTodo = function(dateKey, index) {
+            data.todos[dateKey][index].completed = !data.todos[dateKey][index].completed;
+            saveData('todos');
+            renderList();
+        };
+
+        function saveJournal(dateKey, content) {
+            if (!content.trim()) {
+                delete data.journal[dateKey];
+            } else {
+                data.journal[dateKey] = content;
+            }
+            saveData('journal');
+            // Don't re-render calendar immediately to avoid input lag, maybe debounce in real app
+            // For now, we just save. Dots update on next calendar render.
+        }
+
+        function saveData(type) {
+            localStorage.setItem(type, JSON.stringify(data[type]));
+        }
+
+        function formatDateKey(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // --- Event Listeners ---
+        function setupEventListeners() {
+            document.getElementById('prevMonth').addEventListener('click', () => {
+                nav--;
+                renderCalendar();
+            });
+            document.getElementById('nextMonth').addEventListener('click', () => {
+                nav++;
+                renderCalendar();
+            });
+
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', (e) => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    e.target.classList.add('active');
+                    currentTab = e.target.dataset.type;
+                    renderList();
+                });
+            });
+
+            addItemBtn.addEventListener('click', addItem);
+            
+            document.getElementById('syncBtn').addEventListener('click', generateICS);
+        }
+
+        // --- ICS Export ---
+        function generateICS() {
+            let ics = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Chronos Pro//CN',
+                'CALSCALE:GREGORIAN'
+            ];
+
+            let count = 0;
+
+            // Export Events
+            for (const [date, items] of Object.entries(data.events)) {
+                items.forEach(item => {
+                    count++;
+                    const start = date.replace(/-/g, '') + 'T' + item.time.replace(':', '') + '00';
+                    ics.push('BEGIN:VEVENT');
+                    ics.push(`DTSTART;TZID=Asia/Shanghai:${start}`);
+                    ics.push(`SUMMARY:${item.title}`);
+                    ics.push('END:VEVENT');
+                });
+            }
+
+            // Export Todos (as all-day events)
+            for (const [date, items] of Object.entries(data.todos)) {
+                items.forEach(item => {
+                    if (!item.completed) { // Only export active todos
+                        count++;
+                        const start = date.replace(/-/g, '');
+                        ics.push('BEGIN:VEVENT');
+                        ics.push(`DTSTART;VALUE=DATE:${start}`);
+                        ics.push(`SUMMARY:[待办] ${item.title}`);
+                        ics.push('END:VEVENT');
+                    }
+                });
+            }
+
+            ics.push('END:VCALENDAR');
+
+            if (count === 0) {
+                alert('没有可导出的内容');
+                return;
+            }
+
+            const blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'calendar_export.ics';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            alert('已生成日历文件。请打开该文件以导入到手机日历。');
+        }
+
+        init();
+    </script>
+</body>
+</html>
